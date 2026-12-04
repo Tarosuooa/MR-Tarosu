@@ -19,15 +19,33 @@
   #zones { position:fixed; inset:0; display:none; z-index:2; }
   #zones.on { display:grid; }
   #zones div { border:1px solid rgba(255,255,255,.12); }
-  #controls { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 20px); transform:translateX(-50%); display:flex; align-items:center; gap:18px; padding:12px 20px; border-radius:999px; background:var(--panel); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); z-index:5; max-width:calc(100% - 24px); }
+  #controls { position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 20px); display:flex; align-items:center; gap:18px; padding:12px 20px; border-radius:999px; background:var(--panel); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); z-index:5; overflow-x:scroll; overflow-y:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; touch-action:pan-x; scrollbar-width:none; }
+  #controls::-webkit-scrollbar { display:none; }
+  #controls > * { flex:0 0 auto; }
+  #controls > :first-child { margin-left:auto; }
+  #controls > :last-child { margin-right:auto; }
+  #controls::after { content:""; flex:0 0 2px; }
+  #ring { position:fixed; z-index:3; width:64px; height:64px; margin:-32px 0 0 -32px; border:2px solid var(--accent); border-radius:50%; pointer-events:none; opacity:0; }
+  #ring.on { animation:ring .8s ease-out; }
+  @keyframes ring { 0% { opacity:1; transform:scale(1.4); } 60% { opacity:1; transform:scale(1); } 100% { opacity:0; transform:scale(1); } }
   .group { display:flex; gap:8px; }
   button { min-width:52px; height:44px; padding:0 8px; border:0; border-radius:22px; background:rgba(255,255,255,.12); color:var(--fg); font-size:18px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; }
   button[aria-pressed="true"] { background:var(--accent); color:var(--on-accent); }
   button svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
   .bright { display:flex; align-items:center; gap:10px; }
   .bright svg { width:22px; height:22px; fill:none; stroke:var(--fg); stroke-width:2; stroke-linecap:round; }
-  input[type=range] { -webkit-appearance:none; appearance:none; width:180px; height:6px; border-radius:3px; background:rgba(255,255,255,.3); outline:none; }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; border-radius:50%; background:var(--accent); border:0; }
+  input[type=range] { -webkit-appearance:none; appearance:none; width:180px; height:40px; margin:0; background:transparent; outline:none; touch-action:none; }
+  input[type=range]::-webkit-slider-runnable-track { height:6px; border-radius:3px; background:rgba(255,255,255,.3); }
+  input[type=range]::-moz-range-track { height:6px; border-radius:3px; background:rgba(255,255,255,.3); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; margin-top:-11px; border-radius:50%; background:var(--accent); border:0; }
+  input[type=range]::-moz-range-thumb { width:28px; height:28px; border-radius:50%; background:var(--accent); border:0; }
+  #settings { position:fixed; inset:0; z-index:12; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.7); }
+  #settings.on { display:flex; }
+  #settings .card { width:min(86vw,360px); padding:24px; border-radius:28px; background:#16161c; text-align:center; }
+  #settings h2 { margin:0 0 6px; font-size:20px; }
+  #settings p { margin:0 0 18px; color:#aaa; font-size:14px; }
+  #settings .row { display:flex; justify-content:center; gap:8px; margin-bottom:22px; }
+  #settings #done { width:100%; background:var(--accent); color:var(--on-accent); }
   #off { position:fixed; inset:0; z-index:10; display:none; align-items:center; justify-content:center; background:#000; }
   #off.on { display:flex; }
   #off button { width:96px; height:96px; border-radius:50%; background:rgba(255,255,255,.1); color:var(--accent); border:2px solid var(--accent); }
@@ -45,11 +63,13 @@
 <body>
 <div id="view"><video id="cam" autoplay playsinline muted disablepictureinpicture disableremoteplayback controlslist="nodownload noremoteplayback"></video></div>
 <div id="zones"></div>
+<div id="ring"></div>
 
 <div id="controls" hidden>
   <button id="home" aria-label="처음 화면">
     <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
   </button>
+  <button id="freeze" aria-pressed="false" aria-label="화면 고정">고정</button>
   <div class="group" id="zoomGroup" role="group" aria-label="확대">
     <button data-z="1" aria-pressed="false">1×</button>
     <button data-z="2" aria-pressed="true">2×</button>
@@ -60,10 +80,25 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
     <input id="bright" type="range" min="20" max="100" value="100" aria-label="밝기">
   </label>
+  <button id="gear" aria-label="설정">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </button>
   <button id="close" aria-label="거울 끄기">
     <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>
   </button>
 </div>
+
+<div id="settings"><div class="card">
+  <h2>설정</h2>
+  <p>이 기기의 기본 배율</p>
+  <div class="row" id="defGroup">
+    <button data-d="1" aria-pressed="false">1×</button>
+    <button data-d="2" aria-pressed="true">2×</button>
+    <button data-d="3" aria-pressed="false">3×</button>
+    <button data-d="5" aria-pressed="false">5×</button>
+  </div>
+  <button id="done">닫기</button>
+</div></div>
 
 <div id="off"><button id="on" aria-label="거울 켜기">
   <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>
@@ -86,7 +121,9 @@
   const cam = $('cam'), view = $('view'), zones = $('zones'), controls = $('controls');
   const menu = $('menu'), off = $('off'), msg = $('msg'), slider = $('bright'), hint = $('hint');
   const layouts = { full:[1,1], half:[2,1], quarter:[2,2] };
-  let zoom = 2, split = 'full', active = 0, started = false, stream = null, msgTimer = null;
+  const ZKEY = 'mirror.defaultZoom';
+  const loadZoom = () => { try { const v = Number(localStorage.getItem(ZKEY)); return [1,2,3,5].includes(v) ? v : 2; } catch (_) { return 2; } };
+  let frozen = false, zoom = loadZoom(), split = 'full', active = 0, started = false, stream = null, msgTimer = null;
 
   function render() {
     cam.style.transform = 'scaleX(-1) scale(' + zoom + ')';
@@ -103,20 +140,52 @@
       zones.innerHTML = '';
       for (let i = 0; i < cols * rows; i++) {
         const d = document.createElement('div');
-        d.addEventListener('pointerdown', () => { active = i; render(); });
+        d.addEventListener('pointerdown', e => { active = i; render(); focusAt(e); });
         zones.appendChild(d);
       }
     }
     document.querySelectorAll('#zoomGroup button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.z) === zoom));
   }
 
+  /* 터치한 곳으로 초점 (카메라·브라우저가 지원할 때만 동작) */
+  const ring = $('ring');
+  function focusAt(e) {
+    if (!stream) return;
+    const r = view.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+    const x = Math.min(1, Math.max(0, 1 - (0.5 + (px - 0.5) / zoom)));   // 좌우 반전 보정
+    const y = Math.min(1, Math.max(0, 0.5 + (py - 0.5) / zoom));
+    ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px';
+    ring.classList.remove('on'); void ring.offsetWidth; ring.classList.add('on');
+    const t = stream.getVideoTracks()[0];
+    if (!t || !t.applyConstraints) return;
+    let modes = [];
+    try { modes = (t.getCapabilities && t.getCapabilities().focusMode) || []; } catch (_) {}
+    const mode = modes.includes('single-shot') ? 'single-shot' : 'continuous';
+    t.applyConstraints({ advanced: [{ focusMode: mode, pointsOfInterest: [{ x, y }] }] })
+      .then(() => { if (mode === 'single-shot') setTimeout(() => t.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}), 2500); })
+      .catch(() => t.applyConstraints({ advanced: [{ pointsOfInterest: [{ x, y }] }] }).catch(() => {}));
+  }
+  view.addEventListener('pointerdown', e => { if (split === 'full') focusAt(e); });
+
+  function streamLive() { return !!stream && stream.getVideoTracks().some(t => t.readyState === 'live'); }
+
+  function setFrozen(v) {
+    frozen = v;
+    $('freeze').setAttribute('aria-pressed', v);
+    if (v) cam.pause(); else cam.play().catch(() => {});
+  }
+  $('freeze').addEventListener('click', () => setFrozen(!frozen));
+
   async function openMirror(mode) {
-    split = mode; active = 0;
+    split = mode; active = 0; frozen = false; $('freeze').setAttribute('aria-pressed', false);
     try {
+      if (stream) stream.getTracks().forEach(t => t.stop());
       stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false
       });
       cam.srcObject = stream;
+      try { stream.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); } catch (_) {}
       await cam.play();
       started = true;
       hint.textContent = '';
@@ -129,7 +198,7 @@
   }
 
   function closeMirror() { // 처음 화면(1, 1/2, 1/4)으로
-    started = false;
+    started = false; frozen = false; $('freeze').setAttribute('aria-pressed', false);
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     cam.srcObject = null;
     off.classList.remove('on');
@@ -159,18 +228,29 @@
   }));
   slider.addEventListener('input', render);
 
+  /* 설정: 기기별 기본 배율 */
+  const settings = $('settings');
+  function markDefault() {
+    const d = loadZoom();
+    document.querySelectorAll('#defGroup button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.d) === d));
+  }
+  $('gear').addEventListener('click', () => { markDefault(); settings.classList.add('on'); });
+  $('done').addEventListener('click', () => settings.classList.remove('on'));
+  settings.addEventListener('pointerdown', e => { if (e.target === settings) settings.classList.remove('on'); });
+  document.querySelectorAll('#defGroup button').forEach(b => b.addEventListener('click', () => {
+    const v = Number(b.dataset.d);
+    try { localStorage.setItem(ZKEY, String(v)); } catch (_) {}
+    zoom = v; markDefault(); render();
+  }));
+
+
+
   /* 캡처 방지 안내 */
   function blockMsg(hold) {
     if (!started) return;
     msg.classList.add('on');
     clearTimeout(msgTimer);
     if (!hold) msgTimer = setTimeout(() => msg.classList.remove('on'), 2500);
-  }
-  function clearMsgIfVisible() {
-    if (document.visibilityState === 'visible' && document.hasFocus()) {
-      clearTimeout(msgTimer);
-      msgTimer = setTimeout(() => msg.classList.remove('on'), 1500);
-    }
   }
   window.addEventListener('keydown', e => {
     const k = (e.key || '').toLowerCase();
@@ -181,10 +261,12 @@
   window.addEventListener('keyup', e => {
     if ((e.key || '').toLowerCase() === 'printscreen') blockMsg(false);
   }, true);
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' ? blockMsg(true) : clearMsgIfVisible());
-  window.addEventListener('blur', () => blockMsg(true));
-  window.addEventListener('pagehide', () => blockMsg(true));
-  window.addEventListener('focus', clearMsgIfVisible);
+  // 홈 화면/다른 앱에 다녀온 뒤 영상이 멈췄으면 조용히 복구
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || !started) return;
+    msg.classList.remove('on');
+    if (!streamLive()) { started = false; await openMirror(split); } else if (!frozen) { cam.play().catch(() => {}); }
+  });
   window.addEventListener('beforeprint', () => blockMsg(false));
 
   ['contextmenu', 'dragstart', 'selectstart'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
